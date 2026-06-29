@@ -1,10 +1,13 @@
-# Hermes WebUI — Python tooling config.
+# Hermes WebUI — Python tooling config and package metadata.
 #
-# This project is NOT a packaged distribution. The app is a plain Python + vanilla
-# JavaScript server with no build step and no bundler (see AGENTS.md / README). This
-# file exists only to configure dev tooling — currently ruff, used as a curated,
-# forward-looking lint gate over the Python codebase. There is intentionally no
-# [build-system] section: nothing pip-installs this directory.
+# The app is a plain Python + vanilla JavaScript server with no build step and
+# no bundler (see AGENTS.md / README). This file configures dev tooling AND
+# makes the project installable via pip / uv / uvx.
+#
+#   uv run hermes-webui         # run from the repo (creates .venv if missing)
+#   uv tool install . && uvx hermes-webui   # install globally, run anywhere
+#   uv run python server.py    # direct alternative
+#   python3 server.py          # works as before if deps are available
 #
 # The ruff gate is the Python twin of the ESLint runtime guard (package.json
 # `lint:runtime` + eslint.runtime-guard.config.mjs + tests/test_static_js_runtime_lint.py).
@@ -13,6 +16,38 @@
 # unused-import F401) that is deliberately NOT reformatted here; cleaning it is a
 # separate, maintainer-run, safe-fixes-only decision (tracked in #3273).
 
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hermes-webui"
+version = "0.51.689"
+description = "Lightweight web interface for Hermes Agent — no build step, no bundler, just Python + vanilla JS"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+authors = [
+    { name = "Hermes WebUI Contributors" },
+]
+
+# Runtime dependencies (mirrors requirements.txt). Heavy agent/ML deps live
+# in the Hermes agent venv and are not repeated here.
+dependencies = [
+    "pyyaml>=6.0",
+    "cryptography>=42.0",
+]
+
+[project.scripts]
+hermes-webui = "server:main"
+
+# ── uv configuration ─────────────────────────────────────────────────────────
+[tool.uv]
+# Default to Python 3.11 when creating the venv (matches CI).
+python-preference = "only-system"
+
+# ── Ruff lint gate ───────────────────────────────────────────────────────────
 [tool.ruff]
 # Match the Python versions exercised in CI (tests.yml matrix: 3.11–3.13).
 target-version = "py311"
@@ -54,3 +89,13 @@ select = ["E9", "F", "B"]
 # occasionally shadow loop vars in table-driven cases (B007); that's idiomatic in a
 # test suite and not a production-code risk.
 "tests/**" = ["B011", "B007"]
+
+# ── setuptools package discovery ─────────────────────────────────────────────
+# Flat-layout auto-discovery (setuptools >= 61) picks up:
+#   - server.py       → "server" module
+#   - bootstrap.py    → "bootstrap" module
+#   - mcp_server.py   → "mcp_server" module
+#   - api/            → "api" package
+[tool.setuptools.packages.find]
+include = ["api*", "server*", "bootstrap*", "mcp_server*"]
+exclude = ["tests*"]
